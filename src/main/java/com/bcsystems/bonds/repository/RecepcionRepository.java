@@ -22,8 +22,8 @@ public interface RecepcionRepository extends JpaRepository<Recepcion, Integer> {
     List<Recepcion> buscar(@Param("search") String search, @Param("idSucursal") Integer idSucursal);
 
     @Query("SELECT COALESCE(SUM(r.totalMetros), 0) FROM Recepcion r")
-    double sumTotalMetros();
+    java.math.BigDecimal sumTotalMetros();
 
     @Query("SELECT COALESCE(SUM(r.totalRollos), 0) FROM Recepcion r")
-    long sumTotalRollos();
+    java.math.BigDecimal sumTotalRollos();
 }

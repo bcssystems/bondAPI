@@ -28,5 +28,5 @@ public interface VentaService {
     List<VentaResponse> ventasEnEspera(Integer idCaja);
     List<VentaResponse> listarPorSucursal(Integer idSucursal);
     VentaResponse registrarPago(Integer id, List<VentaPagoRequest> pagos);
-    VentaResponse ventaRapida(Integer idCaja, String descripcion, Double precioCompra, Double precioVenta, Integer cantidad, Integer idCliente);
+    VentaResponse ventaRapida(Integer idCaja, String descripcion, Double precioCompra, Double precioVenta, java.math.BigDecimal cantidad, Integer idCliente);
 }

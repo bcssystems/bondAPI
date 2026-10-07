@@ -13,8 +13,8 @@ public record RecepcionResponse(
         String sucursalNombre,
         Integer idUsuario,
         String usuario,
-        Double totalMetros,
-        Integer totalRollos,
+        java.math.BigDecimal totalMetros,
+        java.math.BigDecimal totalRollos,
         String nota,
         LocalDateTime fechaRecepcion,
         List<RecepcionDetalleResponse> detalles

@@ -38,11 +38,11 @@ public class Recepcion {
     @JoinColumn(name = "id_usuario", nullable = false)
     private Persona usuario;
 
-    @Column(nullable = false)
-    private Double totalMetros;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal totalMetros;
 
-    @Column(nullable = false)
-    private Integer totalRollos;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal totalRollos;
 
     @Column(length = 500)
     private String nota;

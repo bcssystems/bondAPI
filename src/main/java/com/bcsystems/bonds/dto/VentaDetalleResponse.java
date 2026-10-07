@@ -6,7 +6,7 @@ public record VentaDetalleResponse(
         String productoSku,
         String productoNombre,
         String descripcion,
-        Integer cantidad,
+        java.math.BigDecimal cantidad,
         String unidadMedida,
         Double precioUnitario,
         Double subtotal,

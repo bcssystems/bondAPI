@@ -26,8 +26,8 @@ public class ReservaProducto {
     @Column(name = "id_producto", nullable = false)
     private Integer idProducto;
 
-    @Column(nullable = false)
-    private Integer cantidad;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal cantidad;
 
     @Column(nullable = false)
     private LocalDateTime fechaReserva;

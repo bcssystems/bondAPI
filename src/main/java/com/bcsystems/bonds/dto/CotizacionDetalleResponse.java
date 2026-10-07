@@ -5,7 +5,7 @@ public record CotizacionDetalleResponse(
         Integer idProducto,
         String productoNombre,
         String productoSku,
-        Integer cantidad,
+        java.math.BigDecimal cantidad,
         Double precioUnitario,
         Double subtotal
 ) {}

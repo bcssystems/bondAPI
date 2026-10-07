@@ -26,8 +26,8 @@ public class CotizacionDetalle {
     @JoinColumn(name = "id_producto", nullable = false)
     private Producto producto;
 
-    @Column(nullable = false)
-    private Integer cantidad;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal cantidad;
 
     @Column(nullable = false)
     private Double precioUnitario;

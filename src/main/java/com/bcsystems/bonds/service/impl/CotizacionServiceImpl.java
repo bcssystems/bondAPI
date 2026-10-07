@@ -36,7 +36,7 @@ public class CotizacionServiceImpl implements CotizacionService {
 
         Double totalProductos = 0.0;
         for (CotizacionRequest.Detalle d : request.detalles()) {
-            totalProductos += d.precioUnitario() * d.cantidad();
+            totalProductos += subtotalDe(d.precioUnitario(), d.cantidad());
         }
 
         Double montoEnvio = (request.cobraEnvio() != null && request.cobraEnvio())
@@ -68,7 +68,7 @@ public class CotizacionServiceImpl implements CotizacionService {
             Producto producto = productoRepository.findById(d.idProducto())
                     .orElseThrow(() -> new NotFoundException("Producto no encontrado: " + d.idProducto()));
 
-            Double subtotal = d.precioUnitario() * d.cantidad();
+            Double subtotal = subtotalDe(d.precioUnitario(), d.cantidad());
             CotizacionDetalle detalle = CotizacionDetalle.builder()
                     .cotizacion(cotizacion)
                     .producto(producto)
@@ -105,7 +105,7 @@ public class CotizacionServiceImpl implements CotizacionService {
 
         Double totalProductos = 0.0;
         for (CotizacionRequest.Detalle d : request.detalles()) {
-            totalProductos += d.precioUnitario() * d.cantidad();
+            totalProductos += subtotalDe(d.precioUnitario(), d.cantidad());
         }
 
         Double montoEnvio = (request.cobraEnvio() != null && request.cobraEnvio())
@@ -130,7 +130,7 @@ public class CotizacionServiceImpl implements CotizacionService {
             Producto producto = productoRepository.findById(d.idProducto())
                     .orElseThrow(() -> new NotFoundException("Producto no encontrado: " + d.idProducto()));
 
-            Double subtotal = d.precioUnitario() * d.cantidad();
+            Double subtotal = subtotalDe(d.precioUnitario(), d.cantidad());
             CotizacionDetalle detalle = CotizacionDetalle.builder()
                     .cotizacion(cotizacion)
                     .producto(producto)
@@ -187,6 +187,12 @@ public class CotizacionServiceImpl implements CotizacionService {
         cotizacion.setEstado(EstadoCotizacion.CONVERTIDA);
         cotizacion = cotizacionRepository.save(cotizacion);
         return toResponse(cotizacion);
+    }
+
+    private static Double subtotalDe(Double precioUnitario, java.math.BigDecimal cantidad) {
+        java.math.BigDecimal precio = precioUnitario != null
+                ? java.math.BigDecimal.valueOf(precioUnitario) : java.math.BigDecimal.ZERO;
+        return precio.multiply(cantidad).setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
     }
 
     private Persona obtenerPersonaActual() {

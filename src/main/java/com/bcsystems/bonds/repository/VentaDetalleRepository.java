@@ -14,6 +14,6 @@ public interface VentaDetalleRepository extends JpaRepository<VentaDetalle, Inte
            "WHERE vd.producto.idProducto = :idProducto " +
            "AND vd.venta.caja.sucursal.idSucursal = :idSucursal " +
            "AND vd.venta.estado = com.bcsystems.bonds.domain.en.EstadoVenta.ESPERA")
-    Integer sumCantidadEnEspera(@Param("idProducto") Integer idProducto,
+    java.math.BigDecimal sumCantidadEnEspera(@Param("idProducto") Integer idProducto,
                                 @Param("idSucursal") Integer idSucursal);
 }

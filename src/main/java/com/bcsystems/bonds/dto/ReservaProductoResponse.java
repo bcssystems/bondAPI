@@ -4,5 +4,5 @@ public record ReservaProductoResponse(
         Integer idReserva,
         Integer idCaja,
         Integer idProducto,
-        Integer cantidad
+        java.math.BigDecimal cantidad
 ) {}

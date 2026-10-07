@@ -9,9 +9,9 @@ public record ProductoResponse(
     String nombre,
     String descripcion,
     Double precioBase,
-    Integer stockActual,
-    Integer stockMinimo,
-    Integer stockMaximo,
+    java.math.BigDecimal stockActual,
+    java.math.BigDecimal stockMinimo,
+    java.math.BigDecimal stockMaximo,
     Double costoPromedio,
     Integer idCategoria,
     String categoriaNombre,
@@ -22,5 +22,5 @@ public record ProductoResponse(
     LocalDateTime fechaActualizacion,
     List<InventarioSucursalResponse> inventarioSucursales
 ) {
-    public record InventarioSucursalResponse(Integer id, Integer idSucursal, String sucursalNombre, Integer stock, Integer stockMinimo, Integer stockMaximo) {}
+    public record InventarioSucursalResponse(Integer id, Integer idSucursal, String sucursalNombre, java.math.BigDecimal stock, java.math.BigDecimal stockMinimo, java.math.BigDecimal stockMaximo) {}
 }

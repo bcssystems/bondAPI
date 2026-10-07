@@ -48,8 +48,8 @@ public class AuditoriaServiceImpl implements AuditoriaService {
     @Transactional
     @Override
     public void registrarMovimiento(String entidad, Integer entidadId, String accion, String usuario,
-                                     String detalle, String referencia, Integer cantidad,
-                                     Integer stockAnterior, Integer stockNuevo) {
+                                     String detalle, String referencia, java.math.BigDecimal cantidad,
+                                     java.math.BigDecimal stockAnterior, java.math.BigDecimal stockNuevo) {
         Auditoria auditoria = Auditoria.builder()
                 .entidad(entidad)
                 .entidadId(entidadId)

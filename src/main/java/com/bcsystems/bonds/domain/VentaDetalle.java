@@ -27,8 +27,8 @@ public class VentaDetalle {
     @Column(length = 300)
     private String descripcion;
 
-    @Column(nullable = false)
-    private Integer cantidad;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal cantidad;
 
     @Column(nullable = false)
     private Double precioUnitario;

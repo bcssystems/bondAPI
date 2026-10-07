@@ -11,7 +11,7 @@ public record AuditoriaResponse(
     LocalDateTime fecha,
     String detalle,
     String referencia,
-    Integer cantidad,
-    Integer stockAnterior,
-    Integer stockNuevo
+    java.math.BigDecimal cantidad,
+    java.math.BigDecimal stockAnterior,
+    java.math.BigDecimal stockNuevo
 ) {}

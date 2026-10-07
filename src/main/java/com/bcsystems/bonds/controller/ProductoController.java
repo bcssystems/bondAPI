@@ -94,7 +94,7 @@ public class ProductoController {
     @PreAuthorize("hasAuthority('PRODUCTOS_MOVIMIENTO')")
     public ResponseEntity<ProductoResponse> actualizarStockSucursal(
             @PathVariable Integer idProducto, @PathVariable Integer idSucursal,
-            @RequestParam Integer stock) {
+            @RequestParam java.math.BigDecimal stock) {
         return ResponseEntity.ok(productoService.actualizarStockSucursal(idProducto, idSucursal, stock));
     }
 

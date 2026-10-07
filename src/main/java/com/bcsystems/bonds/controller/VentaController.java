@@ -138,7 +138,7 @@ public class VentaController {
             @RequestParam String descripcion,
             @RequestParam Double precioCompra,
             @RequestParam Double precioVenta,
-            @RequestParam Integer cantidad,
+            @RequestParam java.math.BigDecimal cantidad,
             @RequestParam(required = false) Integer idCliente) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 ventaService.ventaRapida(idCaja, descripcion, precioCompra, precioVenta, cantidad, idCliente));

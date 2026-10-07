@@ -25,23 +25,27 @@ public class ReservaProductoServiceImpl implements ReservaProductoService {
     private final CajaRepository cajaRepository;
     private final InventarioSucursalRepository inventarioSucursalRepository;
     private final VentaDetalleRepository ventaDetalleRepository;
+    private final com.bcsystems.bonds.repository.ProductoRepository productoRepository;
 
     public ReservaProductoServiceImpl(ReservaProductoRepository reservaProductoRepository,
                                       CajaRepository cajaRepository,
                                       InventarioSucursalRepository inventarioSucursalRepository,
-                                      VentaDetalleRepository ventaDetalleRepository) {
+                                      VentaDetalleRepository ventaDetalleRepository,
+                                      com.bcsystems.bonds.repository.ProductoRepository productoRepository) {
         this.reservaProductoRepository = reservaProductoRepository;
         this.cajaRepository = cajaRepository;
         this.inventarioSucursalRepository = inventarioSucursalRepository;
         this.ventaDetalleRepository = ventaDetalleRepository;
+        this.productoRepository = productoRepository;
     }
 
     @Override
     @Transactional
-    public void reservar(Integer idCaja, Integer idProducto, Integer cantidad) {
+    public void reservar(Integer idCaja, Integer idProducto, java.math.BigDecimal cantidad) {
         Caja caja = cajaRepository.findById(idCaja)
                 .orElseThrow(() -> new NotFoundException("Caja no encontrada"));
 
+        validarCantidadEnteraSiUnidad(idProducto, cantidad);
         validarStockDisponible(idProducto, caja.getSucursal().getIdSucursal(), idCaja, cantidad);
 
         ReservaProducto reserva = reservaProductoRepository
@@ -66,12 +70,13 @@ public class ReservaProductoServiceImpl implements ReservaProductoService {
 
     @Override
     @Transactional
-    public void actualizarCantidad(Integer idCaja, Integer idProducto, Integer cantidad) {
+    public void actualizarCantidad(Integer idCaja, Integer idProducto, java.math.BigDecimal cantidad) {
         ReservaProducto reserva = reservaProductoRepository
                 .findByCajaIdCajaAndIdProducto(idCaja, idProducto)
                 .orElseThrow(() -> new NotFoundException("No hay reserva activa para este producto"));
 
         Caja caja = reserva.getCaja();
+        validarCantidadEnteraSiUnidad(idProducto, cantidad);
         validarStockDisponible(idProducto, caja.getSucursal().getIdSucursal(), idCaja, cantidad);
 
         reserva.setCantidad(cantidad);
@@ -107,29 +112,47 @@ public class ReservaProductoServiceImpl implements ReservaProductoService {
         }
     }
 
+    private void validarCantidadEnteraSiUnidad(Integer idProducto, java.math.BigDecimal cantidad) {
+        productoRepository.findById(idProducto).ifPresent(p -> {
+            if ("UNIDAD".equalsIgnoreCase(p.getUnidadMedida())
+                    && cantidad != null && cantidad.stripTrailingZeros().scale() > 0) {
+                throw new InvalidEntryException("El producto " + p.getNombre()
+                        + " se mide por UNIDAD: la cantidad debe ser un n\u00famero entero");
+            }
+        });
+    }
+
     private void validarStockDisponible(Integer idProducto, Integer idSucursal,
-                                         Integer idCajaExcluir, Integer nuevaCantidad) {
-        Integer reservadoPorOtros = reservaProductoRepository
+                                         Integer idCajaExcluir, java.math.BigDecimal nuevaCantidad) {
+        java.math.BigDecimal cero = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal reservadoPorOtros = reservaProductoRepository
                 .sumCantidadReservada(idProducto, idSucursal, LocalDateTime.now());
+        if (reservadoPorOtros == null) reservadoPorOtros = cero;
 
-        Integer reservadoPorEstaCaja = reservaProductoRepository
+        java.math.BigDecimal reservadoPorEstaCaja = reservaProductoRepository
                 .findByCajaIdCajaAndIdProducto(idCajaExcluir, idProducto)
-                .map(ReservaProducto::getCantidad)
-                .orElse(0);
+                .map(r -> r.getCantidad() != null ? r.getCantidad() : cero)
+                .orElse(cero);
 
-        Integer totalReservado = reservadoPorOtros - reservadoPorEstaCaja + nuevaCantidad;
+        java.math.BigDecimal totalReservado = reservadoPorOtros
+                .subtract(reservadoPorEstaCaja)
+                .add(nuevaCantidad)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
 
         InventarioSucursal inv = inventarioSucursalRepository
                 .findByProductoIdProductoAndSucursalIdSucursal(idProducto, idSucursal)
                 .orElse(null);
 
-        int stockDisponible = inv != null ? inv.getStock() : 0;
+        java.math.BigDecimal stockDisponible = inv != null && inv.getStock() != null
+                ? inv.getStock() : cero;
 
-        Integer cantidadEnEspera = ventaDetalleRepository
+        java.math.BigDecimal cantidadEnEspera = ventaDetalleRepository
                 .sumCantidadEnEspera(idProducto, idSucursal);
-        stockDisponible += cantidadEnEspera;
+        if (cantidadEnEspera != null) {
+            stockDisponible = stockDisponible.add(cantidadEnEspera);
+        }
 
-        if (totalReservado > stockDisponible) {
+        if (totalReservado.compareTo(stockDisponible) > 0) {
             throw new InvalidEntryException("Stock insuficiente en la sucursal"
                     + " (disponible: " + stockDisponible
                     + ", solicitado: " + totalReservado + ")");

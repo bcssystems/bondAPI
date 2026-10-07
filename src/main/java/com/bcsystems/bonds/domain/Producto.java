@@ -36,11 +36,13 @@ public class Producto {
     private Double precioBase;
 
     @Builder.Default
-    @Column(nullable = false)
-    private Integer stockActual = 0;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal stockActual = java.math.BigDecimal.ZERO;
 
-    private Integer stockMinimo;
-    private Integer stockMaximo;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal stockMinimo;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal stockMaximo;
 
     private Double costoPromedio;
 

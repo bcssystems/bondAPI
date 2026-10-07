@@ -102,6 +102,8 @@ public class VentaServiceImpl implements VentaService {
                     .atributosText(dto.atributosText())
                     .build();
 
+            validarCantidadProducto(detalle.getProducto(), dto.cantidad());
+
             if (detalle.getProducto() != null && cliente != null) {
                 Double precioEspecial = precioClienteRepository
                         .findByClienteIdClienteAndProductoIdProducto(cliente.getIdCliente(), detalle.getProducto().getIdProducto())
@@ -109,7 +111,9 @@ public class VentaServiceImpl implements VentaService {
                         .orElse(null);
                 if (precioEspecial != null && precioEspecial > 0) {
                     detalle.setPrecioUnitario(precioEspecial);
-                    detalle.setSubtotal(precioEspecial * detalle.getCantidad());
+                    detalle.setSubtotal(java.math.BigDecimal.valueOf(precioEspecial)
+                            .multiply(detalle.getCantidad())
+                            .setScale(2, java.math.RoundingMode.HALF_UP).doubleValue());
                     subtotalEfectivo += detalle.getSubtotal();
                 } else {
                     subtotalEfectivo += dto.subtotal();
@@ -129,7 +133,8 @@ public class VentaServiceImpl implements VentaService {
                     throw new InvalidEntryException("La reserva del producto " + p.getNombre()
                             + " ha expirado. Agr\u00e9galo nuevamente al carrito.");
                 }
-                if (reserva.getCantidad() < dto.cantidad()) {
+                if (reserva.getCantidad() == null
+                        || reserva.getCantidad().compareTo(dto.cantidad()) < 0) {
                     throw new InvalidEntryException("La cantidad reservada de " + p.getNombre()
                             + " es insuficiente (reservado: " + reserva.getCantidad()
                             + ", solicitado: " + dto.cantidad() + ")");
@@ -137,15 +142,21 @@ public class VentaServiceImpl implements VentaService {
                 InventarioSucursal inv = inventarioSucursalRepository
                         .findByProductoIdProductoAndSucursalIdSucursal(dto.idProducto(), sucursal.getIdSucursal())
                         .orElse(null);
-                if (inv != null && inv.getStock() < dto.cantidad()) {
+                java.math.BigDecimal stockInv = inv != null && inv.getStock() != null
+                        ? inv.getStock() : java.math.BigDecimal.ZERO;
+                if (inv != null && stockInv.compareTo(dto.cantidad()) < 0) {
                     throw new InvalidEntryException("Stock insuficiente en " + sucursal.getNombre()
-                            + " para: " + p.getNombre() + " (disponible: " + inv.getStock()
+                            + " para: " + p.getNombre() + " (disponible: " + stockInv
                             + ", solicitado: " + dto.cantidad() + ")");
                 }
-                p.setStockActual(p.getStockActual() - dto.cantidad());
+                java.math.BigDecimal stockGlobal = p.getStockActual() != null
+                        ? p.getStockActual() : java.math.BigDecimal.ZERO;
+                p.setStockActual(stockGlobal.subtract(dto.cantidad())
+                        .setScale(2, java.math.RoundingMode.HALF_UP));
                 productoRepository.save(p);
                 if (inv != null) {
-                    inv.setStock(inv.getStock() - dto.cantidad());
+                    inv.setStock(stockInv.subtract(dto.cantidad())
+                            .setScale(2, java.math.RoundingMode.HALF_UP));
                     inventarioSucursalRepository.save(inv);
 
                     movimientoStockRepository.save(MovimientoStock.builder()
@@ -153,7 +164,7 @@ public class VentaServiceImpl implements VentaService {
                             .sucursal(sucursal)
                             .tipoMovimiento(TipoMovimiento.SALIDA)
                             .cantidad(dto.cantidad())
-                            .stockAnterior(inv.getStock() + dto.cantidad())
+                            .stockAnterior(stockInv)
                             .stockNuevo(inv.getStock())
                             .referencia("Venta #" + venta.getIdVenta())
                             .usuario(usuario.getUsuario())
@@ -367,13 +378,19 @@ public class VentaServiceImpl implements VentaService {
         for (VentaDetalle d : detalles) {
             if (d.getProducto() != null) {
                 Producto p = d.getProducto();
-                p.setStockActual(p.getStockActual() + d.getCantidad());
+                java.math.BigDecimal stockGlobal = p.getStockActual() != null
+                        ? p.getStockActual() : java.math.BigDecimal.ZERO;
+                p.setStockActual(stockGlobal.add(d.getCantidad())
+                        .setScale(2, java.math.RoundingMode.HALF_UP));
                 productoRepository.save(p);
                 InventarioSucursal inv = inventarioSucursalRepository
                         .findByProductoIdProductoAndSucursalIdSucursal(p.getIdProducto(), sucursal.getIdSucursal())
                         .orElse(null);
                 if (inv != null) {
-                    inv.setStock(inv.getStock() + d.getCantidad());
+                    java.math.BigDecimal stockInv = inv.getStock() != null
+                            ? inv.getStock() : java.math.BigDecimal.ZERO;
+                    inv.setStock(stockInv.add(d.getCantidad())
+                            .setScale(2, java.math.RoundingMode.HALF_UP));
                     inventarioSucursalRepository.save(inv);
 
                     movimientoStockRepository.save(MovimientoStock.builder()
@@ -381,7 +398,7 @@ public class VentaServiceImpl implements VentaService {
                             .sucursal(sucursal)
                             .tipoMovimiento(TipoMovimiento.ENTRADA)
                             .cantidad(d.getCantidad())
-                            .stockAnterior(inv.getStock() - d.getCantidad())
+                            .stockAnterior(stockInv)
                             .stockNuevo(inv.getStock())
                             .referencia("Cancelacion Venta #" + id)
                             .usuario(autorizador.getUsuario())
@@ -487,6 +504,7 @@ public class VentaServiceImpl implements VentaService {
                     .subtotal(dto.subtotal())
                     .atributosText(dto.atributosText())
                     .build();
+            validarCantidadProducto(detalle.getProducto(), dto.cantidad());
             if (detalle.getProducto() != null) {
                 descontarStock(detalle.getProducto(), dto.cantidad(), sucursal, usuario, id);
             }
@@ -503,20 +521,24 @@ public class VentaServiceImpl implements VentaService {
         return toResponse(venta, nuevos);
     }
 
-    private void descontarStock(Producto p, Integer cantidad, Sucursal sucursal,
+    private void descontarStock(Producto p, java.math.BigDecimal cantidad, Sucursal sucursal,
                                 Persona usuario, Integer idVenta) {
         InventarioSucursal inv = inventarioSucursalRepository
                 .findByProductoIdProductoAndSucursalIdSucursal(p.getIdProducto(), sucursal.getIdSucursal())
                 .orElse(null);
-        if (inv != null && inv.getStock() < cantidad) {
+        java.math.BigDecimal stockInv = inv != null && inv.getStock() != null
+                ? inv.getStock() : java.math.BigDecimal.ZERO;
+        if (inv != null && stockInv.compareTo(cantidad) < 0) {
             throw new InvalidEntryException("Stock insuficiente en " + sucursal.getNombre()
-                    + " para: " + p.getNombre() + " (disponible: " + inv.getStock()
+                    + " para: " + p.getNombre() + " (disponible: " + stockInv
                     + ", solicitado: " + cantidad + ")");
         }
-        p.setStockActual(p.getStockActual() - cantidad);
+        java.math.BigDecimal stockGlobal = p.getStockActual() != null
+                ? p.getStockActual() : java.math.BigDecimal.ZERO;
+        p.setStockActual(stockGlobal.subtract(cantidad).setScale(2, java.math.RoundingMode.HALF_UP));
         productoRepository.save(p);
         if (inv != null) {
-            inv.setStock(inv.getStock() - cantidad);
+            inv.setStock(stockInv.subtract(cantidad).setScale(2, java.math.RoundingMode.HALF_UP));
             inventarioSucursalRepository.save(inv);
 
             movimientoStockRepository.save(MovimientoStock.builder()
@@ -524,7 +546,7 @@ public class VentaServiceImpl implements VentaService {
                     .sucursal(sucursal)
                     .tipoMovimiento(TipoMovimiento.SALIDA)
                     .cantidad(cantidad)
-                    .stockAnterior(inv.getStock() + cantidad)
+                    .stockAnterior(stockInv)
                     .stockNuevo(inv.getStock())
                     .referencia("Venta en Espera #" + idVenta)
                     .usuario(usuario.getUsuario())
@@ -533,15 +555,19 @@ public class VentaServiceImpl implements VentaService {
         }
     }
 
-    private void restituirStock(Producto p, Integer cantidad, Sucursal sucursal,
+    private void restituirStock(Producto p, java.math.BigDecimal cantidad, Sucursal sucursal,
                                 Persona usuario, Integer idVenta, String observacion) {
-        p.setStockActual(p.getStockActual() + cantidad);
+        java.math.BigDecimal stockGlobal = p.getStockActual() != null
+                ? p.getStockActual() : java.math.BigDecimal.ZERO;
+        p.setStockActual(stockGlobal.add(cantidad).setScale(2, java.math.RoundingMode.HALF_UP));
         productoRepository.save(p);
         InventarioSucursal inv = inventarioSucursalRepository
                 .findByProductoIdProductoAndSucursalIdSucursal(p.getIdProducto(), sucursal.getIdSucursal())
                 .orElse(null);
         if (inv != null) {
-            inv.setStock(inv.getStock() + cantidad);
+            java.math.BigDecimal stockInv = inv.getStock() != null
+                    ? inv.getStock() : java.math.BigDecimal.ZERO;
+            inv.setStock(stockInv.add(cantidad).setScale(2, java.math.RoundingMode.HALF_UP));
             inventarioSucursalRepository.save(inv);
 
             movimientoStockRepository.save(MovimientoStock.builder()
@@ -549,7 +575,7 @@ public class VentaServiceImpl implements VentaService {
                     .sucursal(sucursal)
                     .tipoMovimiento(TipoMovimiento.ENTRADA)
                     .cantidad(cantidad)
-                    .stockAnterior(inv.getStock() - cantidad)
+                    .stockAnterior(stockInv)
                     .stockNuevo(inv.getStock())
                     .referencia("Venta en Espera #" + idVenta)
                     .usuario(usuario.getUsuario())
@@ -588,13 +614,19 @@ public class VentaServiceImpl implements VentaService {
         for (VentaDetalle d : detalles) {
             if (d.getProducto() != null) {
                 Producto p = d.getProducto();
-                p.setStockActual(p.getStockActual() + d.getCantidad());
+                java.math.BigDecimal stockGlobalEspera = p.getStockActual() != null
+                        ? p.getStockActual() : java.math.BigDecimal.ZERO;
+                p.setStockActual(stockGlobalEspera.add(d.getCantidad())
+                        .setScale(2, java.math.RoundingMode.HALF_UP));
                 productoRepository.save(p);
                 InventarioSucursal inv = inventarioSucursalRepository
                         .findByProductoIdProductoAndSucursalIdSucursal(p.getIdProducto(), sucursal.getIdSucursal())
                         .orElse(null);
                 if (inv != null) {
-                    inv.setStock(inv.getStock() + d.getCantidad());
+                    java.math.BigDecimal stockInv = inv.getStock() != null
+                            ? inv.getStock() : java.math.BigDecimal.ZERO;
+                    inv.setStock(stockInv.add(d.getCantidad())
+                            .setScale(2, java.math.RoundingMode.HALF_UP));
                     inventarioSucursalRepository.save(inv);
 
                     movimientoStockRepository.save(MovimientoStock.builder()
@@ -602,7 +634,7 @@ public class VentaServiceImpl implements VentaService {
                             .sucursal(sucursal)
                             .tipoMovimiento(TipoMovimiento.ENTRADA)
                             .cantidad(d.getCantidad())
-                            .stockAnterior(inv.getStock() - d.getCantidad())
+                            .stockAnterior(stockInv)
                             .stockNuevo(inv.getStock())
                             .referencia("Recuperacion Venta en Espera #" + id)
                             .usuario(usuario.getUsuario())
@@ -683,7 +715,7 @@ public class VentaServiceImpl implements VentaService {
     @Override
     @Transactional
     public VentaResponse ventaRapida(Integer idCaja, String descripcion, Double precioCompra,
-                                      Double precioVenta, Integer cantidad, Integer idCliente) {
+                                      Double precioVenta, java.math.BigDecimal cantidad, Integer idCliente) {
         Caja caja = cajaRepository.findById(idCaja)
                 .orElseThrow(() -> new NotFoundException("Caja no encontrada"));
         if (caja.getEstado() != CajaEstado.ABIERTA) {
@@ -697,7 +729,9 @@ public class VentaServiceImpl implements VentaService {
         Cliente cliente = idCliente != null
                 ? clienteRepository.findById(idCliente).orElse(null) : null;
 
-        Double subtotal = precioVenta * cantidad;
+        Double subtotal = java.math.BigDecimal.valueOf(precioVenta != null ? precioVenta : 0.0)
+                .multiply(cantidad)
+                .setScale(2, java.math.RoundingMode.HALF_UP).doubleValue();
 
         Venta venta = Venta.builder()
                 .caja(caja)
@@ -726,6 +760,15 @@ public class VentaServiceImpl implements VentaService {
         cajaRepository.save(caja);
 
         return toResponse(venta, List.of(detalle));
+    }
+
+    private void validarCantidadProducto(Producto producto, java.math.BigDecimal cantidad) {
+        if (producto == null || cantidad == null) return;
+        if ("UNIDAD".equalsIgnoreCase(producto.getUnidadMedida())
+                && cantidad.stripTrailingZeros().scale() > 0) {
+            throw new InvalidEntryException("El producto " + producto.getNombre()
+                    + " se vende por unidad: la cantidad debe ser un n\u00famero entero");
+        }
     }
 
     private Persona obtenerPersonaActual() {

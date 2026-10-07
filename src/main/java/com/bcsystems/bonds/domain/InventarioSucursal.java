@@ -31,12 +31,14 @@ public class InventarioSucursal {
     @JoinColumn(name = "id_sucursal", nullable = false)
     private Sucursal sucursal;
 
-    @Column(nullable = false)
-    private Integer stock;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal stock;
 
-    private Integer stockMinimo;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal stockMinimo;
 
-    private Integer stockMaximo;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal stockMaximo;
 
     @UpdateTimestamp
     @Column(nullable = false)

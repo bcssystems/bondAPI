@@ -18,10 +18,10 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
     long countByActivoTrue();
 
     @Query("SELECT COALESCE(SUM(p.stockActual), 0) FROM Producto p")
-    Integer sumStockActual();
+    java.math.BigDecimal sumStockActual();
 
     @Query("SELECT COALESCE(SUM(p.stockMinimo), 0) FROM Producto p")
-    Integer sumStockMinimo();
+    java.math.BigDecimal sumStockMinimo();
 
     @Query("SELECT COALESCE(SUM(COALESCE(p.costoPromedio, 0) * p.stockActual), 0) FROM Producto p WHERE p.activo = true")
     Double sumCostoTotalInventario();

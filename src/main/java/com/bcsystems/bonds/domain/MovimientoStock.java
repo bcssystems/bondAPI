@@ -34,14 +34,14 @@ public class MovimientoStock {
     @Column(nullable = false, length = 20)
     private TipoMovimiento tipoMovimiento;
 
-    @Column(nullable = false)
-    private Integer cantidad;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal cantidad;
 
-    @Column(nullable = false)
-    private Integer stockAnterior;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal stockAnterior;
 
-    @Column(nullable = false)
-    private Integer stockNuevo;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal stockNuevo;
 
     @Column(length = 50)
     private String referencia;

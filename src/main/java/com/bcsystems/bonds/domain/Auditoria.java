@@ -42,7 +42,10 @@ public class Auditoria {
     @Column(length = 100)
     private String referencia;
 
-    private Integer cantidad;
-    private Integer stockAnterior;
-    private Integer stockNuevo;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal cantidad;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal stockAnterior;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal stockNuevo;
 }

@@ -38,8 +38,8 @@ public class CarritoController {
     public ResponseEntity<Map<String, Object>> agregar(@RequestBody Map<String, Object> body) {
         Integer idCaja = Integer.valueOf(body.get("idCaja").toString());
         Integer idProducto = Integer.valueOf(body.get("idProducto").toString());
-        Integer cantidad = body.get("cantidad") != null
-                ? Integer.valueOf(body.get("cantidad").toString()) : 1;
+        java.math.BigDecimal cantidad = body.get("cantidad") != null
+                ? new java.math.BigDecimal(body.get("cantidad").toString()) : java.math.BigDecimal.ONE;
         reservaProductoService.reservar(idCaja, idProducto, cantidad);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("success", true));
@@ -58,7 +58,7 @@ public class CarritoController {
     public ResponseEntity<Map<String, Object>> actualizar(@RequestBody Map<String, Object> body) {
         Integer idCaja = Integer.valueOf(body.get("idCaja").toString());
         Integer idProducto = Integer.valueOf(body.get("idProducto").toString());
-        Integer cantidad = Integer.valueOf(body.get("cantidad").toString());
+        java.math.BigDecimal cantidad = new java.math.BigDecimal(body.get("cantidad").toString());
         reservaProductoService.actualizarCantidad(idCaja, idProducto, cantidad);
         return ResponseEntity.ok(Map.of("success", true));
     }
@@ -105,7 +105,7 @@ public class CarritoController {
                 .descripcion(request.descripcion())
                 .precioVenta(request.precioVenta())
                 .precioCompra(request.precioCompra())
-                .cantidad(request.cantidad() != null ? request.cantidad() : 1)
+                .cantidad(request.cantidad() != null ? request.cantidad() : java.math.BigDecimal.ONE)
                 .fechaAgregado(LocalDateTime.now())
                 .build();
         item = carritoRapidoRepository.save(item);

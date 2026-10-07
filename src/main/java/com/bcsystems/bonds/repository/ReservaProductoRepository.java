@@ -26,7 +26,7 @@ public interface ReservaProductoRepository extends JpaRepository<ReservaProducto
     @Query("SELECT COALESCE(SUM(r.cantidad), 0) FROM ReservaProducto r " +
            "WHERE r.idProducto = :idProducto AND r.caja.sucursal.idSucursal = :idSucursal " +
            "AND r.expiraEn > :now")
-    Integer sumCantidadReservada(@Param("idProducto") Integer idProducto,
+    java.math.BigDecimal sumCantidadReservada(@Param("idProducto") Integer idProducto,
                                  @Param("idSucursal") Integer idSucursal,
                                  @Param("now") LocalDateTime now);
 }

@@ -22,7 +22,7 @@ public record CotizacionRequest(
 ) {
     public record Detalle(
             @NotNull Integer idProducto,
-            @NotNull @Min(1) Integer cantidad,
+            @NotNull @jakarta.validation.constraints.DecimalMin(value = "0.01") java.math.BigDecimal cantidad,
             @NotNull Double precioUnitario
     ) {}
 }

@@ -13,8 +13,8 @@ public record KardexUnificadoResponse(
     String detalle,
     String usuario,
     String referencia,
-    Integer cantidad,
-    Integer stockAnterior,
-    Integer stockNuevo,
+    java.math.BigDecimal cantidad,
+    java.math.BigDecimal stockAnterior,
+    java.math.BigDecimal stockNuevo,
     String origen
 ) {}

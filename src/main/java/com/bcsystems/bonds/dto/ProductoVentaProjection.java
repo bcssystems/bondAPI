@@ -5,7 +5,7 @@ public record ProductoVentaProjection(
     String sku,
     String nombre,
     Double precioBase,
-    Integer stockActual,
+    java.math.BigDecimal stockActual,
     Double costoPromedio,
     Boolean activo,
     String unidadMedida,

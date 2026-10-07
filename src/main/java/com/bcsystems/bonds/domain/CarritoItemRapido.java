@@ -31,8 +31,8 @@ public class CarritoItemRapido {
     @Column
     private Double precioCompra;
 
-    @Column(nullable = false)
-    private Integer cantidad;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal cantidad;
 
     @Column(nullable = false)
     private LocalDateTime fechaAgregado;

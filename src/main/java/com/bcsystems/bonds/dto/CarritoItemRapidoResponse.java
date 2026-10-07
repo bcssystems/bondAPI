@@ -6,5 +6,5 @@ public record CarritoItemRapidoResponse(
         String descripcion,
         Double precioVenta,
         Double precioCompra,
-        Integer cantidad
+        java.math.BigDecimal cantidad
 ) {}

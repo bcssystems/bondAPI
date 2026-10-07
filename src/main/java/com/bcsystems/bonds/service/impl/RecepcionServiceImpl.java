@@ -65,25 +65,26 @@ public class RecepcionServiceImpl implements RecepcionService {
             throw new InvalidEntryException("La recepcion debe tener al menos un detalle");
         }
 
+        java.math.BigDecimal cero = java.math.BigDecimal.ZERO;
         Recepcion recepcion = Recepcion.builder()
                 .folio(generarFolio())
                 .proveedor(proveedor)
                 .sucursal(sucursal)
                 .usuario(persona)
-                .totalMetros(0.0)
-                .totalRollos(0)
+                .totalMetros(cero)
+                .totalRollos(cero)
                 .nota(request.nota())
                 .detalles(new ArrayList<>())
                 .build();
 
-        double totalMetros = 0.0;
-        int totalRollos = 0;
+        java.math.BigDecimal totalMetros = cero;
+        java.math.BigDecimal totalRollos = cero;
         String usuarioNombre = persona.getNombre() + (persona.getApellido() != null ? " " + persona.getApellido() : "");
 
         for (RecepcionDetalleRequest dr : request.detalles()) {
             Producto producto = productoRepository.findById(dr.idProducto())
                     .orElseThrow(() -> new NotFoundException("Producto no encontrado con id: " + dr.idProducto()));
-            if (dr.metros() == null || dr.metros() <= 0) {
+            if (dr.metros() == null || dr.metros().compareTo(cero) <= 0) {
                 throw new InvalidEntryException("Los metros deben ser mayores a cero para: " + producto.getNombre());
             }
             if (dr.precioCompra() == null || dr.precioCompra() < 0) {
@@ -92,7 +93,10 @@ public class RecepcionServiceImpl implements RecepcionService {
 
             double metrosPorRollo = producto.getMetrosPorRollo() != null && producto.getMetrosPorRollo() > 0
                     ? producto.getMetrosPorRollo() : 1.0;
-            int rollos = (int) Math.ceil(dr.metros() / metrosPorRollo);
+            java.math.BigDecimal rollos = java.math.BigDecimal.valueOf(
+                            Math.ceil(dr.metros().doubleValue() / metrosPorRollo))
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+            java.math.BigDecimal precioCompraBd = java.math.BigDecimal.valueOf(dr.precioCompra());
 
             RecepcionDetalle detalle = RecepcionDetalle.builder()
                     .recepcion(recepcion)
@@ -100,20 +104,26 @@ public class RecepcionServiceImpl implements RecepcionService {
                     .metros(dr.metros())
                     .rollos(rollos)
                     .precioCompra(dr.precioCompra())
-                    .subtotal(dr.metros() * dr.precioCompra())
+                    .subtotal(precioCompraBd.multiply(dr.metros()).doubleValue())
                     .build();
             recepcion.getDetalles().add(detalle);
 
-            totalMetros += dr.metros();
-            totalRollos += rollos;
+            totalMetros = totalMetros.add(dr.metros());
+            totalRollos = totalRollos.add(rollos);
 
-            Integer stockAnterior = producto.getStockActual() != null ? producto.getStockActual() : 0;
-            Integer stockNuevo = stockAnterior + dr.metros();
+            java.math.BigDecimal stockAnterior = producto.getStockActual() != null
+                    ? producto.getStockActual() : cero;
+            java.math.BigDecimal stockNuevo = stockAnterior.add(dr.metros())
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
             producto.setStockActual(stockNuevo);
 
-            Double costoActual = producto.getCostoPromedio() != null ? producto.getCostoPromedio() : 0.0;
-            if (stockNuevo > 0) {
-                double nuevoCosto = ((costoActual * stockAnterior) + (dr.precioCompra() * dr.metros())) / stockNuevo;
+            if (stockNuevo.compareTo(cero) > 0) {
+                java.math.BigDecimal costoActual = producto.getCostoPromedio() != null
+                        ? java.math.BigDecimal.valueOf(producto.getCostoPromedio()) : cero;
+                java.math.BigDecimal costoNumerador = costoActual.multiply(stockAnterior)
+                        .add(precioCompraBd.multiply(dr.metros()));
+                double nuevoCosto = costoNumerador.divide(stockNuevo, 6,
+                        java.math.RoundingMode.HALF_UP).doubleValue();
                 producto.setCostoPromedio(nuevoCosto);
             }
             productoRepository.save(producto);
@@ -122,7 +132,8 @@ public class RecepcionServiceImpl implements RecepcionService {
                     .findByProductoIdProductoAndSucursalIdSucursal(producto.getIdProducto(), sucursal.getIdSucursal())
                     .orElse(null);
             if (inv != null) {
-                inv.setStock(inv.getStock() + dr.metros());
+                java.math.BigDecimal stockInv = inv.getStock() != null ? inv.getStock() : cero;
+                inv.setStock(stockInv.add(dr.metros()).setScale(2, java.math.RoundingMode.HALF_UP));
                 inventarioSucursalRepository.save(inv);
             }
 
@@ -159,13 +170,21 @@ public class RecepcionServiceImpl implements RecepcionService {
 
         for (RecepcionDetalle d : detalles) {
             Producto p = d.getProducto();
-            p.setStockActual(Math.max(0, p.getStockActual() - d.getMetros()));
+            java.math.BigDecimal stockP = p.getStockActual() != null
+                    ? p.getStockActual() : java.math.BigDecimal.ZERO;
+            java.math.BigDecimal stockRestadoP = stockP.subtract(d.getMetros());
+            p.setStockActual(stockRestadoP.compareTo(java.math.BigDecimal.ZERO) < 0
+                    ? java.math.BigDecimal.ZERO : stockRestadoP.setScale(2, java.math.RoundingMode.HALF_UP));
             productoRepository.save(p);
             InventarioSucursal inv = inventarioSucursalRepository
                     .findByProductoIdProductoAndSucursalIdSucursal(p.getIdProducto(), sucursal.getIdSucursal())
                     .orElse(null);
             if (inv != null) {
-                inv.setStock(Math.max(0, inv.getStock() - d.getMetros()));
+                java.math.BigDecimal stockInv = inv.getStock() != null
+                        ? inv.getStock() : java.math.BigDecimal.ZERO;
+                java.math.BigDecimal stockRestadoInv = stockInv.subtract(d.getMetros());
+                inv.setStock(stockRestadoInv.compareTo(java.math.BigDecimal.ZERO) < 0
+                        ? java.math.BigDecimal.ZERO : stockRestadoInv.setScale(2, java.math.RoundingMode.HALF_UP));
                 inventarioSucursalRepository.save(inv);
             }
         }
@@ -189,7 +208,9 @@ public class RecepcionServiceImpl implements RecepcionService {
                 .filter(r -> r.getFechaRecepcion() != null && !r.getFechaRecepcion().isBefore(desde))
                 .toList();
         result.put("recepciones30Dias", recientes.size());
-        result.put("metros30Dias", recientes.stream().mapToDouble(Recepcion::getTotalMetros).sum());
+        result.put("metros30Dias", recientes.stream()
+                .map(r -> r.getTotalMetros() != null ? r.getTotalMetros() : java.math.BigDecimal.ZERO)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
         return result;
     }
 

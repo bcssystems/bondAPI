@@ -5,8 +5,8 @@ public record RecepcionDetalleResponse(
         Integer idProducto,
         String productoNombre,
         String sku,
-        Integer metros,
-        Integer rollos,
+        java.math.BigDecimal metros,
+        java.math.BigDecimal rollos,
         Double precioCompra,
         Double subtotal
 ) {}

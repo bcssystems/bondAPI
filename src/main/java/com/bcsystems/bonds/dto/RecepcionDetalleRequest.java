@@ -4,6 +4,6 @@ import jakarta.validation.constraints.NotNull;
 
 public record RecepcionDetalleRequest(
         @NotNull Integer idProducto,
-        @NotNull Integer metros,
+        @NotNull @jakarta.validation.constraints.DecimalMin(value = "0.01") java.math.BigDecimal metros,
         @NotNull Double precioCompra
 ) {}

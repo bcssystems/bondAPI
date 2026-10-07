@@ -26,11 +26,11 @@ public class RecepcionDetalle {
     @JoinColumn(name = "id_producto", nullable = false)
     private Producto producto;
 
-    @Column(nullable = false)
-    private Integer metros;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal metros;
 
-    @Column(nullable = false)
-    private Integer rollos;
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal rollos;
 
     @Column(nullable = false)
     private Double precioCompra;

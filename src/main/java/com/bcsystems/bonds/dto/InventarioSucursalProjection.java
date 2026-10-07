@@ -5,8 +5,8 @@ public record InventarioSucursalProjection(
     Integer idProducto,
     Integer idSucursal,
     String sucursalNombre,
-    Integer stock,
-    Integer stockMinimo,
-    Integer stockMaximo
+    java.math.BigDecimal stock,
+    java.math.BigDecimal stockMinimo,
+    java.math.BigDecimal stockMaximo
 ) {
 }
