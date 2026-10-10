@@ -174,12 +174,23 @@ public class VentaServiceImpl implements VentaService {
             }
         }
 
-        if (request.pagos() != null && !request.pagos().isEmpty()) {
-            double sumaPagos = request.pagos().stream().mapToDouble(VentaPagoRequest::monto).sum();
-            if (sumaPagos + 0.01 < request.total()) {
-                throw new InvalidEntryException("La suma de los pagos ($" + String.format("%.2f", sumaPagos)
-                        + ") es menor al total de la venta ($" + String.format("%.2f", request.total()) + ")");
+        boolean esCredito = TipoVenta.CREDITO.name().equals(request.tipoVenta());
+        double sumaPagos = request.pagos() != null
+                ? request.pagos().stream().mapToDouble(VentaPagoRequest::monto).sum() : 0.0;
+        double montoCredito = esCredito
+                ? (request.montoCredito() != null ? request.montoCredito() : request.total() - sumaPagos)
+                : 0.0;
+
+        if (esCredito) {
+            if (montoCredito < -0.01 || Math.abs(sumaPagos + montoCredito - request.total()) > 0.01) {
+                throw new InvalidEntryException("La suma de pagos y crédito debe ser igual al total de la venta");
             }
+        } else if (request.pagos() != null && !request.pagos().isEmpty() && sumaPagos + 0.01 < request.total()) {
+            throw new InvalidEntryException("La suma de los pagos ($" + String.format("%.2f", sumaPagos)
+                    + ") es menor al total de la venta ($" + String.format("%.2f", request.total()) + ")");
+        }
+
+        if (request.pagos() != null && !request.pagos().isEmpty()) {
             for (VentaPagoRequest pagoReq : request.pagos()) {
                 TipoPago tipoPago = tipoPagoRepository.findById(pagoReq.idTipoPago())
                         .orElseThrow(() -> new NotFoundException("Tipo de pago no encontrado"));
@@ -193,7 +204,7 @@ public class VentaServiceImpl implements VentaService {
             }
         }
 
-        if (TipoVenta.CREDITO.name().equals(request.tipoVenta())) {
+        if (esCredito) {
             if (cliente == null) {
                 throw new InvalidEntryException("Se requiere un cliente para venta a credito");
             }
@@ -203,14 +214,14 @@ public class VentaServiceImpl implements VentaService {
             if (cliente.getLimiteCredito() != null && cliente.getLimiteCredito() > 0) {
                 double disponible = cliente.getLimiteCredito()
                         - (cliente.getSaldoActual() != null ? cliente.getSaldoActual() : 0);
-                if (request.total() > disponible) {
-                    throw new InvalidEntryException("El total ($" + String.format("%.2f", request.total())
+                if (montoCredito > disponible) {
+                    throw new InvalidEntryException("El crédito ($" + String.format("%.2f", montoCredito)
                             + ") excede el limite de credito disponible ($" + String.format("%.2f", disponible) + ")");
                 }
             }
 
             double porcentajeInteres = request.porcentajeInteres() != null ? request.porcentajeInteres() : 0;
-            double montoOriginal = request.total() + (request.total() * porcentajeInteres / 100);
+            double montoOriginal = montoCredito + (montoCredito * porcentajeInteres / 100);
             int plazoMeses = request.plazoMeses() != null ? request.plazoMeses() : 1;
 
             Credito credito = Credito.builder()
@@ -242,6 +253,10 @@ public class VentaServiceImpl implements VentaService {
 
             cliente.setSaldoActual((cliente.getSaldoActual() != null ? cliente.getSaldoActual() : 0) + montoOriginal);
             clienteRepository.save(cliente);
+            if (!enviandoPedido && sumaPagos > 0) {
+                caja.setSaldoActual(caja.getSaldoActual() + sumaPagos);
+                cajaRepository.save(caja);
+            }
         } else {
             if (!enviandoPedido) {
                 caja.setSaldoActual(caja.getSaldoActual() + request.total());
@@ -419,14 +434,20 @@ public class VentaServiceImpl implements VentaService {
             creditoRepository.findByVentaIdVenta(id).ifPresent(credito -> {
                 if (credito.getEstado() == EstadoCredito.ACTIVO || credito.getEstado() == EstadoCredito.VENCIDO) {
                     Cliente cliente = credito.getCliente();
-                    double abonado = credito.getMontoOriginal() - credito.getSaldoPendiente();
-                    double reversar = abonado < credito.getMontoOriginal() ? abonado : credito.getMontoOriginal();
+                    double reversar = Math.max(0, credito.getSaldoPendiente());
                     cliente.setSaldoActual(Math.max(0, (cliente.getSaldoActual() != null ? cliente.getSaldoActual() : 0) - reversar));
                     clienteRepository.save(cliente);
                     credito.setEstado(EstadoCredito.CANCELADO);
                     creditoRepository.save(credito);
                 }
             });
+            double pagosRecibidos = ventaPagoRepository.findByVentaIdVenta(id).stream()
+                    .mapToDouble(VentaPago::getMonto).sum();
+            if (pagosRecibidos > 0) {
+                Caja caja = venta.getCaja();
+                caja.setSaldoActual(caja.getSaldoActual() - pagosRecibidos);
+                cajaRepository.save(caja);
+            }
         }
 
         auditoriaService.registrar("Venta", id, "ACTUALIZACION", autorizador.getUsuario(),

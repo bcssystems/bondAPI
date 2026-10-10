@@ -18,5 +18,6 @@ public record VentaRequest(
         Double porcentajeInteres,
         @NotEmpty List<VentaDetalleRequest> detalles,
         List<VentaPagoRequest> pagos,
-        Boolean enviandoPedido
+        Boolean enviandoPedido,
+        Double montoCredito
 ) {}
