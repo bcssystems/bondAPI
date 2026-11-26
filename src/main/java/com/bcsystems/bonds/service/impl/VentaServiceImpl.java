@@ -7,6 +7,7 @@ import com.bcsystems.bonds.exception.InvalidEntryException;
 import com.bcsystems.bonds.exception.NotFoundException;
 import com.bcsystems.bonds.repository.*;
 import com.bcsystems.bonds.service.AuditoriaService;
+import com.bcsystems.bonds.service.FolioService;
 import com.bcsystems.bonds.service.VentaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,7 @@ public class VentaServiceImpl implements VentaService {
     private final InventarioSucursalRepository inventarioSucursalRepository;
     private final PersonaRepository personaRepository;
     private final AuditoriaService auditoriaService;
+    private final FolioService folioService;
     private final VentaPagoRepository ventaPagoRepository;
     private final TipoPagoRepository tipoPagoRepository;
     private final CreditoRepository creditoRepository;
@@ -80,7 +82,7 @@ public class VentaServiceImpl implements VentaService {
                 .descuento(request.descuento())
                 .total(request.total())
                 .nota(request.nota())
-                .folioPagare(generarFolioPagaré())
+                .folioPagare(folioService.generarFolioPagare())
                 .estado(enviandoPedido ? EstadoVenta.ENVIANDO_PEDIDO : EstadoVenta.COMPLETADA)
                 .fecha(LocalDateTime.now())
                 .build();
@@ -226,7 +228,7 @@ public class VentaServiceImpl implements VentaService {
 
             Credito credito = Credito.builder()
                     .venta(venta)
-                    .folio(generarFolioPagaré())
+                    .folio(folioService.generarFolioPagare())
                     .cliente(cliente)
                     .montoOriginal(montoOriginal)
                     .saldoPendiente(montoOriginal)
@@ -796,16 +798,6 @@ public class VentaServiceImpl implements VentaService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         return personaRepository.findByUsuario(username)
                 .orElseThrow(() -> new NotFoundException("Usuario no encontrado"));
-    }
-
-    private String generarFolioPagaré() {
-        String prefix = "PAGARE-";
-        int num = 1;
-        while (creditoRepository.existsByFolio(prefix + String.format("%05d", num))
-                || ventaRepository.existsByFolioPagare(prefix + String.format("%05d", num))) {
-            num++;
-        }
-        return prefix + String.format("%05d", num);
     }
 
     private VentaResponse toResponse(Venta v, List<VentaDetalle> detalles) {
